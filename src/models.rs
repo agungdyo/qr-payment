@@ -307,18 +307,18 @@ pub struct UpdatePaymentMethodInput {
 /// MAJA payment method code → display name.
 pub fn bank_display_name(code: &str) -> Option<&'static str> {
     let name = match code {
-        "mandiri" => "Bank Mandiri",
-        "bni" => "BNI 46",
+        "mandiri" => "Mandiri",
+        "bni" => "BNI",
         "bri" => "BRI",
-        "hana" => "Keb Hana Bank",
+        "hana" => "Kb Hana Bank",
         "cimb" => "CIMB Niaga",
         "bii" => "BII / Maybank",
-        "danamon" => "Bank Danamon",
-        "permata" => "Bank Permata",
-        "permatasyariah" => "Bank Permata Syariah",
+        "danamon" => "Danamon",
+        "permata" => "Permata",
+        "permatasyariah" => "Permata Syariah",
         "bca" => "BCA",
         "bsi" => "BSI",
-        "bni-qris" => "QRIS BNI",
+        "bni-qris" => "QRIS",
         _ => return None,
     };
     Some(name)
