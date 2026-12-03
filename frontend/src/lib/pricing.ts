@@ -11,9 +11,13 @@ import type { BillingMode, RateTier } from './api/types'
  */
 
 export const TAX_RATE = 0.11 // PPN
-export const VA_ADMIN_FEE = 4500 // biaya admin VA per transaksi (MAJA)
+export const QRIS_ADMIN_FEE = 0.01 // biaya admin QRIS (1% dari subtotal)
+export const VA_ADMIN_FEE = 3500 // biaya admin VA per transaksi
+export const SERVICE_FEE = 1500 // biaya layanan per transaksi
 export const MIN_HOURS = 1
 export const MAX_HOURS = 24
+
+export type PaymentCategory = 'va' | 'qris'
 
 export interface Rates {
   durationEnabled: boolean
@@ -28,6 +32,7 @@ export interface Rates {
 export interface PriceSelection {
   mode: BillingMode
   hours?: number
+  paymentCategory?: PaymentCategory
 }
 
 /** Display label for a duration in hours. */
@@ -95,6 +100,9 @@ export interface PriceBreakdown {
   tiered: boolean
   subtotal: number
   tax: number
+  adminFeeQris: number
+  adminFeeVa: number
+  serviceFee: number
   adminFee: number
   total: number
 }
@@ -112,6 +120,10 @@ export function quote(rates: Rates, selection: PriceSelection): PriceBreakdown |
   }
   if (subtotal === null || subtotal <= 0) return null
   const tax = Math.round(subtotal * TAX_RATE)
+  const adminFeeQris = Math.round(subtotal * QRIS_ADMIN_FEE)
+  const adminFeeVa = VA_ADMIN_FEE
+  const serviceFee = SERVICE_FEE
+  const adminFee = selection.paymentCategory === 'qris' ? adminFeeQris : adminFeeVa
   return {
     mode,
     hours,
@@ -119,7 +131,10 @@ export function quote(rates: Rates, selection: PriceSelection): PriceBreakdown |
     tiered,
     subtotal,
     tax,
-    adminFee: VA_ADMIN_FEE,
-    total: subtotal + tax + VA_ADMIN_FEE,
+    adminFeeQris,
+    adminFeeVa,
+    serviceFee,
+    adminFee,
+    total: subtotal + tax + adminFee + serviceFee,
   }
 }

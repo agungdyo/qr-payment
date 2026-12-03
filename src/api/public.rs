@@ -45,11 +45,13 @@ pub async fn get_workspace(
 pub struct OpenPaymentQuery {
     pub billing_mode: Option<BillingMode>,
     pub hours: Option<i32>,
+    pub bank_code: Option<String>,
+    pub category: Option<String>,
 }
 
 /// GET /api/v1/workspaces/{code}/open-payment — resume support: the open
-/// (issued, unexpired) VA matching the requested billing mode and duration.
-/// Expired VAs are never returned; the expiry job cancels them via MAJA.
+/// (issued, unexpired) VA/QRIS matching the requested billing mode, duration,
+/// and payment method/category. Expired invoices are never returned.
 pub async fn open_payment(
     State(state): State<AppState>,
     Path(workspace_code): Path<String>,
@@ -60,11 +62,17 @@ pub async fn open_payment(
          WHERE b.workspace_code = $1 AND p.status = 'issued' AND p.inactive_date > now() \
            AND ($2::text IS NULL OR p.billing_mode = $2) \
            AND ($3::int IS NULL OR p.hours = $3) \
+           AND ($4::text IS NULL OR p.bank_code = $4) \
+           AND ($5::text IS NULL \
+                OR ($5 = 'qris' AND p.qr_content IS NOT NULL) \
+                OR ($5 = 'va' AND p.qr_content IS NULL)) \
          ORDER BY p.created_at DESC LIMIT 1",
     )
     .bind(&workspace_code)
     .bind(query.billing_mode.map(BillingMode::as_str))
     .bind(query.hours)
+    .bind(&query.bank_code)
+    .bind(&query.category)
     .fetch_optional(&state.pool)
     .await?;
     match payment {
@@ -119,21 +127,25 @@ pub async fn initiate_payment(
         _ => {}
     }
 
-    // Resume: reuse an issued (unexpired) VA with the same mode and duration.
+    // Resume: reuse an issued (unexpired) payment matching the same mode, duration, and channel.
     let existing = sqlx::query_as::<_, Payment>(
         "SELECT p.* FROM payments p JOIN bookings b ON b.code = p.booking_code \
          WHERE b.workspace_code = $1 AND p.status = 'issued' AND p.inactive_date > now() \
-           AND p.billing_mode = $2 AND p.hours = $3 \
+           AND p.billing_mode = $2 AND p.hours = $3 AND p.bank_code = $4 \
          ORDER BY p.created_at DESC LIMIT 1",
     )
     .bind(&body.workspace_code)
     .bind(mode.as_str())
     .bind(hours)
+    .bind(&body.bank_code)
     .fetch_optional(&state.pool)
     .await?;
     if let Some(p) = existing {
         return Ok(Json(payment_to_dto(&state.pool, &p).await?));
     }
+
+    let is_qris = method.as_ref().is_some_and(|m| m.category == "qris")
+        || body.bank_code == "bni-qris";
 
     // Server-side pricing: tier/hourly (per workspace toggle) or period price.
     let price = match mode {
@@ -142,11 +154,13 @@ pub async fn initiate_payment(
             workspace.row.hourly_rate,
             workspace.row.hourly_enabled,
             hours,
+            is_qris,
         ),
         BillingMode::Monthly | BillingMode::Annual => compute_period_price(
             workspace.row.monthly_price,
             workspace.row.annual_price,
             mode,
+            is_qris,
         ),
     }
     .ok_or_else(|| AppError::bad_request("tarif tidak tersedia untuk pilihan ini"))?;
@@ -180,14 +194,15 @@ pub async fn initiate_payment(
     .await?;
 
     let payment_id: Uuid = sqlx::query_scalar(
-        "INSERT INTO payments (booking_code, status, hours, subtotal, tax_amount, admin_fee, amount, bank_code, billing_mode) \
-         VALUES ($1, 'draft', $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+        "INSERT INTO payments (booking_code, status, hours, subtotal, tax_amount, admin_fee, service_fee, amount, bank_code, billing_mode) \
+         VALUES ($1, 'draft', $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
     )
     .bind(&code)
     .bind(hours)
     .bind(price.subtotal)
     .bind(price.tax)
     .bind(price.admin_fee)
+    .bind(price.service_fee)
     .bind(price.total)
     .bind(&body.bank_code)
     .bind(mode.as_str())
@@ -214,7 +229,6 @@ pub async fn initiate_payment(
     let data = state.maja.register(&register).await?;
 
     let invoice_number = value_to_string(Some(&data.number));
-    let is_qris = method.as_ref().is_some_and(|m| m.category == "qris");
     let qr_content = if is_qris { data.va.clone() } else { None };
 
     sqlx::query(

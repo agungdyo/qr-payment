@@ -130,12 +130,14 @@ function buildPublicApi(base: string): PaymentApi {
   return {
     listWorkspaces: () => get('/api/v1/workspaces'),
     getWorkspace: (code) => get(`/api/v1/workspaces/${code}`),
-    findOpenPayment: (workspaceCode, billingMode, hours) => {
+    findOpenPayment: (workspaceCode, billingMode, hours, bankCode, category) => {
       const params = new URLSearchParams()
       if (billingMode) params.set('billingMode', billingMode)
       if (billingMode === 'duration' && hours !== undefined) {
         params.set('hours', String(hours))
       }
+      if (bankCode) params.set('bankCode', bankCode)
+      if (category) params.set('category', category)
       const query = params.toString()
       return get(
         `/api/v1/workspaces/${workspaceCode}/open-payment${query ? `?${query}` : ''}`,

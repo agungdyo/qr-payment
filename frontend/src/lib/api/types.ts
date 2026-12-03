@@ -95,6 +95,7 @@ export interface Payment {
   subtotal: number
   tax: number
   adminFee: number
+  serviceFee: number
   total: number
   bankCode: string
   bankName: string
@@ -171,6 +172,8 @@ export interface PaymentApi {
     workspaceCode: string,
     billingMode?: BillingMode,
     hours?: number,
+    bankCode?: string,
+    category?: 'va' | 'qris',
   ): Promise<Payment | null>
   /** POST /payments/initiate → MAJA register → returns issued payment with VA. */
   initiatePayment(req: InitiatePaymentRequest): Promise<Payment>

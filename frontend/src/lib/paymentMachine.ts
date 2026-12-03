@@ -107,6 +107,7 @@ export function paymentReducer(state: FlowState, action: FlowAction): FlowState 
         payment: action.payment,
         billingMode: action.payment.billingMode,
         hours: action.payment.hours,
+        bankCode: action.payment.bankCode,
       }
     case 'loadFailed':
       return { ...state, phase: 'notfound' }

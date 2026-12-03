@@ -52,7 +52,7 @@ const mockPaymentMethods: PaymentMethodItem[] = [
   { code: 'permata', name: 'Permata', category: 'va', isActive: true, sortOrder: 5 },
   { code: 'bca', name: 'BCA', category: 'va', isActive: false, sortOrder: 6 },
   // Demo seed: active so the QRIS screen is reachable without the admin console.
-  { code: 'bni-qris', name: 'QRIS BNI', category: 'qris', isActive: true, sortOrder: 7 },
+  { code: 'bni-qris', name: 'QRIS', category: 'qris', isActive: true, sortOrder: 7 },
 ]
 
 const createVa = (bankCode: string): string => {
@@ -93,7 +93,7 @@ const publicApi: PaymentApi = {
     return workspace
   },
 
-  async findOpenPayment(workspaceCode, billingMode, hours) {
+  async findOpenPayment(workspaceCode, billingMode, hours, bankCode, category) {
     await authorize()
     await delay(120)
     const db = loadDb()
@@ -103,7 +103,9 @@ const publicApi: PaymentApi = {
         p.status === 'issued' &&
         !isExpired(p) &&
         (!billingMode || p.billingMode === billingMode) &&
-        (billingMode !== 'duration' || p.hours === hours),
+        (billingMode !== 'duration' || p.hours === hours) &&
+        (!bankCode || p.bankCode === bankCode) &&
+        (!category || Boolean(p.qrContent) === (category === 'qris')),
     )
     return open ? cloneDbValue(open) : null
   },
@@ -135,20 +137,25 @@ const publicApi: PaymentApi = {
         status: 400,
       })
     }
-    const price = quote(workspace, { mode, hours })
+    const price = quote(workspace, {
+      mode,
+      hours,
+      paymentCategory: method?.category ?? 'va',
+    })
     if (!price) {
       throw new ApiError('Tarif untuk pilihan ini belum tersedia', { status: 400 })
     }
 
     return mutate((db) => {
-      // Idempotency: resume an open (issued, unexpired) VA with the same selection.
+      // Idempotency: resume an open (issued, unexpired) payment matching the channel.
       const open = db.payments.find(
         (p) =>
           p.workspaceCode === req.workspaceCode &&
           p.status === 'issued' &&
           !isExpired(p) &&
           p.billingMode === mode &&
-          p.hours === hours,
+          p.hours === hours &&
+          p.bankCode === req.bankCode,
       )
       if (open) return cloneDbValue(open)
 
@@ -174,6 +181,7 @@ const publicApi: PaymentApi = {
         subtotal: price.subtotal,
         tax: price.tax,
         adminFee: price.adminFee,
+        serviceFee: price.serviceFee,
         total: price.total,
         bankCode: req.bankCode,
         bankName: bank,

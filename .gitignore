@@ -24,3 +24,7 @@ Thumbs.db
 .idea/
 *.swp
 session-opencode01.md
+
+
+# kill port
+kill-3000.sh

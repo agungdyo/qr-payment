@@ -115,6 +115,14 @@ export function PaymentFlowPage() {
     }
   }, [methodsReload])
 
+  // ----- Default channel: VA BNI when active, else first active channel -----
+  useEffect(() => {
+    if (!bankCode && methods && methods.length > 0) {
+      const preferred = methods.find((m) => m.code === 'bni') ?? methods[0]
+      dispatch({ type: 'setBank', bankCode: preferred.code })
+    }
+  }, [bankCode, methods])
+
   // ----- 1s ticker (countdown + auto-expiry) -----
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000)
@@ -144,9 +152,18 @@ export function PaymentFlowPage() {
     return () => window.clearInterval(timer)
   }, [phase, payment?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const selectedMethod = useMemo(
+    () => methods?.find((m) => m.code === bankCode) ?? null,
+    [methods, bankCode],
+  )
+  const paymentCategory = selectedMethod?.category ?? 'va'
+
   const breakdown = useMemo(
-    () => (workspace ? quote(workspace, { mode: billingMode, hours }) : null),
-    [workspace, billingMode, hours],
+    () =>
+      workspace
+        ? quote(workspace, { mode: billingMode, hours, paymentCategory })
+        : null,
+    [workspace, billingMode, hours, paymentCategory],
   )
 
   // ----- Actions -----
@@ -548,8 +565,14 @@ export function PaymentFlowPage() {
                 <span className="tabular">{formatIDR(breakdown.tax)}</span>
               </div>
               <div className="mt-1.5 flex justify-between text-zinc-600">
-                <span>Biaya layanan</span>
+                <span>
+                  {paymentCategory === 'qris' ? 'Biaya admin QRIS (1%)' : 'Biaya admin VA'}
+                </span>
                 <span className="tabular">{formatIDR(breakdown.adminFee)}</span>
+              </div>
+              <div className="mt-1.5 flex justify-between text-zinc-600">
+                <span>Biaya layanan</span>
+                <span className="tabular">{formatIDR(breakdown.serviceFee)}</span>
               </div>
               <div className="mt-2.5 flex justify-between border-t border-zinc-200 pt-2.5 text-base font-semibold text-zinc-900">
                 <span>Total</span>
@@ -622,7 +645,9 @@ export function PaymentFlowPage() {
               Bayar {breakdown ? formatIDR(breakdown.total) : '—'}
             </button>
             <p className="-mt-3 text-center text-xs text-zinc-400">
-              Nominal termasuk biaya layanan Rp4.500 per transaksi
+              {breakdown
+                ? `Termasuk admin ${paymentCategory === 'qris' ? 'QRIS 1%' : 'VA'} ${formatIDR(breakdown.adminFee)} + biaya layanan ${formatIDR(breakdown.serviceFee)}`
+                : 'Termasuk biaya admin & biaya layanan Rp1.500 per transaksi'}
             </p>
           </div>
         )

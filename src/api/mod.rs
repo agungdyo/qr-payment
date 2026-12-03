@@ -103,6 +103,7 @@ pub async fn payment_to_dto(pool: &PgPool, payment: &Payment) -> Result<PaymentD
         subtotal: payment.subtotal,
         tax: payment.tax_amount,
         admin_fee: payment.admin_fee,
+        service_fee: payment.service_fee,
         total: payment.amount,
         bank_code: payment.bank_code.clone(),
         bank_name: payment
