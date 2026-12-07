@@ -11,6 +11,17 @@ export interface User {
   createdAt: string
 }
 
+/** Hook that checks auth status via API */
+export function useSession() {
+  return authCheck()
+}
+
+/** Hook that provides the API get function for admin/public calls */
+export function useApi() {
+  const { get } = makeRequest(API_BASE ?? '')
+  return { get }
+}
+
 export interface AuthCheckResponse {
   authenticated: boolean
   user: User | null
@@ -143,7 +154,10 @@ function buildPublicApi(base: string): PaymentApi {
         `/api/v1/workspaces/${workspaceCode}/open-payment${query ? `?${query}` : ''}`,
       )
     },
-    initiatePayment: (req) => post('/api/v1/payments/initiate', req),
+    initiatePayment: (req) => post('/api/v1/payments/initiate', {
+        ...req,
+        client_session_id: typeof window !== 'undefined' ? localStorage.getItem('clientSessionId') : undefined,
+      }),
     getPayment: (id) => get(`/api/v1/payments/${id}`),
     inquiryPayment: (id) => post(`/api/v1/payments/${id}/inquiry`),
     cancelPayment: (id) => post(`/api/v1/payments/${id}/cancel`),

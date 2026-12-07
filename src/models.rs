@@ -278,6 +278,10 @@ pub struct InitiatePaymentRequest {
     pub bank_code: String,
     #[serde(default)]
     pub billing_mode: BillingMode,
+    #[serde(default)]
+    pub client_session_id: Option<String>,
+    #[serde(default)]
+    pub start_at: Option<DateTime<Utc>>,
 }
 
 // ---------------------------------------------------------------------------

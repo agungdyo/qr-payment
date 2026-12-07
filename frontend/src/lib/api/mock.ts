@@ -93,7 +93,14 @@ const publicApi: PaymentApi = {
     return workspace
   },
 
-  async findOpenPayment(workspaceCode, billingMode, hours, bankCode, category) {
+  async findOpenPayment(
+    workspaceCode: string,
+    billingMode?: BillingMode,
+    hours?: number,
+    bankCode?: string,
+    category?: 'va' | 'qris',
+    clientSessionId?: string,
+  ) {
     await authorize()
     await delay(120)
     const db = loadDb()
@@ -105,7 +112,8 @@ const publicApi: PaymentApi = {
         (!billingMode || p.billingMode === billingMode) &&
         (billingMode !== 'duration' || p.hours === hours) &&
         (!bankCode || p.bankCode === bankCode) &&
-        (!category || Boolean(p.qrContent) === (category === 'qris')),
+        (!category || Boolean(p.qrContent) === (category === 'qris')) &&
+        (!clientSessionId || p.clientSessionId === clientSessionId),
     )
     return open ? cloneDbValue(open) : null
   },
@@ -147,7 +155,7 @@ const publicApi: PaymentApi = {
     }
 
     return mutate((db) => {
-      // Idempotency: resume an open (issued, unexpired) payment matching the channel.
+      // Idempotency: resume an open (issued, unexpired) payment matching the channel AND client session.
       const open = db.payments.find(
         (p) =>
           p.workspaceCode === req.workspaceCode &&
@@ -155,7 +163,8 @@ const publicApi: PaymentApi = {
           !isExpired(p) &&
           p.billingMode === mode &&
           p.hours === hours &&
-          p.bankCode === req.bankCode,
+          p.bankCode === req.bankCode &&
+          (!req.clientSessionId || p.clientSessionId === req.clientSessionId),
       )
       if (open) return cloneDbValue(open)
 
@@ -171,6 +180,7 @@ const publicApi: PaymentApi = {
       }
 
       const now = Date.now()
+      const clientSessionId = req.clientSessionId ?? crypto?.randomUUID?.() ?? `temp-${Date.now()}`
       const payment: Payment = {
         id: `pay_${randomDigits(16)}`,
         bookingCode: randomBookingCode(),
@@ -196,6 +206,7 @@ const publicApi: PaymentApi = {
         inactiveDate: new Date(now + 60 * 60 * 1000).toISOString(),
         paidAt: null,
         ref: null,
+        clientSessionId,
       }
       db.payments.push(payment)
       return cloneDbValue(payment)

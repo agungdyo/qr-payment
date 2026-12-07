@@ -47,6 +47,7 @@ pub struct OpenPaymentQuery {
     pub hours: Option<i32>,
     pub bank_code: Option<String>,
     pub category: Option<String>,
+    pub client_session_id: Option<String>,
 }
 
 /// GET /api/v1/workspaces/{code}/open-payment — resume support: the open
@@ -57,22 +58,24 @@ pub async fn open_payment(
     Path(workspace_code): Path<String>,
     Query(query): Query<OpenPaymentQuery>,
 ) -> Result<Json<Option<PaymentDto>>, AppError> {
-    let payment = sqlx::query_as::<_, Payment>(
+    let payment = sqlx::query_as::<_, Payment>(&format!(
         "SELECT p.* FROM payments p JOIN bookings b ON b.code = p.booking_code \
-         WHERE b.workspace_code = $1 AND p.status = 'issued' AND p.inactive_date > now() \
+         WHERE b.workspace_code = {} AND p.status = 'issued' AND p.inactive_date > now() \
            AND ($2::text IS NULL OR p.billing_mode = $2) \
            AND ($3::int IS NULL OR p.hours = $3) \
            AND ($4::text IS NULL OR p.bank_code = $4) \
            AND ($5::text IS NULL \
                 OR ($5 = 'qris' AND p.qr_content IS NOT NULL) \
                 OR ($5 = 'va' AND p.qr_content IS NULL)) \
+           AND (b.client_session_id IS NULL OR b.client_session_id = $6) \
          ORDER BY p.created_at DESC LIMIT 1",
-    )
-    .bind(&workspace_code)
+        workspace_code
+    ))
     .bind(query.billing_mode.map(BillingMode::as_str))
     .bind(query.hours)
     .bind(&query.bank_code)
     .bind(&query.category)
+    .bind(query.client_session_id.as_deref().unwrap_or(""))
     .fetch_optional(&state.pool)
     .await?;
     match payment {
@@ -127,17 +130,53 @@ pub async fn initiate_payment(
         _ => {}
     }
 
+    // Determine start_at: use provided start_at or fallback to now (walk-in).
+    let client_session_id_val = &body.client_session_id;
+    let start_at = if client_session_id_val.is_some() {
+        body.start_at.unwrap_or(Utc::now())
+    } else {
+        Utc::now()
+    };
+
+    // Overlap check: reject if existing booking overlaps this time range
+    // and belongs to a different client session (or has no session).
+    let overlap_conflict = sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS (
+         SELECT 1 FROM bookings b2
+         WHERE b2.workspace_code = $1
+           AND b2.status IN ('pending', 'confirmed')
+           AND daterange(b2.start_at, b2.end_at, '[]') && daterange($2, $3, '[])
+           AND (b2.client_session_id IS DISTINCT FROM $4 OR b2.client_session_id IS NULL)
+         LIMIT 1)",
+    )
+    .bind(&body.workspace_code)
+    .bind(start_at)
+    .bind(start_at + Duration::hours(i64::from(hours)))
+    .bind(client_session_id_val.as_deref().unwrap_or(""))
+    .fetch_optional(&state.pool)
+    .await?;
+    if let Some(conflict) = overlap_conflict {
+        if conflict {
+            return Err(AppError::bad_request(
+                "Meja/ruangan pada jam tersebut baru saja dipesan pelanggan lain.\nSilakan pilih waktu lain atau tunggu cancel/expired."
+            ));
+        }
+    }
+
     // Resume: reuse an issued (unexpired) payment matching the same mode, duration, and channel.
+    // Also filter by client_session_id so a different client cannot hijack the invoice.
     let existing = sqlx::query_as::<_, Payment>(
         "SELECT p.* FROM payments p JOIN bookings b ON b.code = p.booking_code \
          WHERE b.workspace_code = $1 AND p.status = 'issued' AND p.inactive_date > now() \
            AND p.billing_mode = $2 AND p.hours = $3 AND p.bank_code = $4 \
+           AND (b.client_session_id IS NULL OR b.client_session_id = $5) \
          ORDER BY p.created_at DESC LIMIT 1",
     )
     .bind(&body.workspace_code)
     .bind(mode.as_str())
     .bind(hours)
     .bind(&body.bank_code)
+    .bind(&body.client_session_id)
     .fetch_optional(&state.pool)
     .await?;
     if let Some(p) = existing {
@@ -165,18 +204,19 @@ pub async fn initiate_payment(
     }
     .ok_or_else(|| AppError::bad_request("tarif tidak tersedia untuk pilihan ini"))?;
 
-    let now = Utc::now();
-    let code = booking_code();
     let end_at = match mode {
-        BillingMode::Duration => now + Duration::hours(i64::from(hours)),
-        BillingMode::Monthly => now
+        BillingMode::Duration => start_at + Duration::hours(i64::from(hours)),
+        BillingMode::Monthly => start_at
             .checked_add_months(Months::new(1))
             .ok_or_else(|| AppError::bad_request("tanggal selesai tidak valid"))?,
-        BillingMode::Annual => now
+        BillingMode::Annual => start_at
             .checked_add_months(Months::new(12))
             .ok_or_else(|| AppError::bad_request("tanggal selesai tidak valid"))?,
     };
+    let now = Utc::now();
     let inactive = now + Duration::seconds(state.config.payment_expires_secs as i64);
+
+    let code = booking_code();
 
     let mut tx = state.pool.begin().await?;
     sqlx::query(
@@ -185,7 +225,7 @@ pub async fn initiate_payment(
     )
     .bind(&code)
     .bind(&body.workspace_code)
-    .bind(now)
+    .bind(start_at)
     .bind(end_at)
     .bind(inactive)
     .bind(price.total)
@@ -301,7 +341,7 @@ pub async fn inquiry_payment(
     let data = state.maja.inquiry(&va, &invoice_number).await?;
     if data.paid == Some(true) {
         sqlx::query(
-            "UPDATE payments SET status = 'paid', paid_at = now(), paid_amount = $2, \
+            "UPDATE payments SET status = 'paid', paid_at = now(), paid_amount = $2,
              remaining_amount = $3, updated_at = now() WHERE id = $1",
         )
         .bind(payment.id)
@@ -359,7 +399,7 @@ pub async fn cancel_payment(
         .execute(&state.pool)
         .await?;
     sqlx::query(
-        "UPDATE bookings SET status = 'cancelled', updated_at = now() \
+        "UPDATE bookings SET status = 'cancelled', updated_at = now \
          WHERE code = $1 AND status IN ('pending', 'confirmed')",
     )
     .bind(&payment.booking_code)

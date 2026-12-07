@@ -44,6 +44,24 @@ function errorMessageOf(error: unknown): string {
     : 'Terjadi kesalahan. Silakan coba lagi.'
 }
 
+// Generate or retrieve persistent client session ID from localStorage
+function useClientSessionId(): string {
+  const [sessionId, setSessionId] = useState(() => {
+    // Try to get existing ID, or generate a new one
+    const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('clientSessionId') : null
+    if (stored) return stored
+    const newId = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 20)
+    if (typeof localStorage !== 'undefined') localStorage.setItem('clientSessionId', newId)
+    return newId
+  })
+  useEffect(() => {
+    if (sessionId && typeof localStorage !== 'undefined') {
+      localStorage.setItem('clientSessionId', sessionId)
+    }
+  }, [sessionId])
+  return sessionId
+}
+
 function WorkspaceTypeIcon({ type }: { type: Workspace['type'] }) {
   return type === 'room' ? (
     <Users className="h-4 w-4" aria-hidden />
@@ -189,6 +207,7 @@ export function PaymentFlowPage() {
         hours: billingMode === 'duration' ? hours : 0,
         bankCode,
         billingMode,
+        clientSessionId: useClientSessionId(),
       })
       dispatch({ type: 'registerSuccess', payment: p })
     } catch (error) {
@@ -957,6 +976,18 @@ export function PaymentFlowPage() {
           </div>
         )}
       </header>
+
+      {/* Burger menu */
+        <div className="relative ml-auto">
+          <button
+            type="button"
+            aria-label="Menu akun"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-zinc-200"
+          >
+            <Menu className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
+
 
       {/* Body */}
       <main className="flex-1 px-4 py-5 pb-28">{renderBody()}</main>

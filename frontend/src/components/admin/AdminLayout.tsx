@@ -8,6 +8,8 @@ import { cn } from '@/lib/cn'
 const NAV_ITEMS = [
   { to: '/admin', label: 'Ringkasan', icon: LayoutDashboard, end: true },
   { to: '/admin/workspaces', label: 'Meja & Ruangan', icon: Monitor, end: false },
+  { to: '/admin/bookings', label: 'Booking', icon: LayoutDashboard, end: false },
+  { to: '/admin/payments', label: 'Pembayaran', icon: CreditCard, end: false },
   { to: '/admin/lockers', label: 'Loker', icon: Box, end: false },
   { to: '/admin/payment-methods', label: 'Metode Pembayaran', icon: CreditCard, end: false },
   { to: '/admin/settings', label: 'Wi-Fi & Venue', icon: Wifi, end: false },

@@ -108,6 +108,8 @@ export interface Payment {
   paidAt: string | null
   /** MAJA notification reference — reconciliation anchor. */
   ref: string | null
+  /** Optional client session ID for overlap isolation */
+  clientSessionId?: string
 }
 
 export interface InitiatePaymentRequest {
@@ -116,6 +118,8 @@ export interface InitiatePaymentRequest {
   hours: number
   bankCode: string
   billingMode: BillingMode
+  /** Optional client session ID for overlap isolation */
+  clientSessionId?: string
 }
 
 export interface CancelResult {
