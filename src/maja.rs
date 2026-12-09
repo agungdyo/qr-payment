@@ -38,9 +38,14 @@ impl MajaClient {
     /// Whether all H2H credentials are present. When false, payment endpoints
     /// fail with a clear 503 instead of silently falling back to a mock.
     pub fn configured(&self) -> bool {
-        [&self.username, &self.password, &self.client_id, &self.client_secret]
-            .iter()
-            .all(|v| v.as_deref().map_or(false, |s| !s.is_empty()))
+        [
+            &self.username,
+            &self.password,
+            &self.client_id,
+            &self.client_secret,
+        ]
+        .iter()
+        .all(|v| v.as_deref().map_or(false, |s| !s.is_empty()))
     }
 
     /// Obtain (and cache) a MAJA access token via Resource Owner Password Grant.
@@ -58,8 +63,7 @@ impl MajaClient {
                 self.client_id.as_deref()?,
                 self.client_secret.as_deref()?,
             ))
-        })()
-        else {
+        })() else {
             return Err(AppError::ServiceUnavailable(
                 "MAJA belum dikonfigurasi (isi MAJA_USERNAME/MAJA_PASSWORD/MAJA_CLIENT_ID/MAJA_CLIENT_SECRET)"
                     .to_string(),
@@ -88,7 +92,9 @@ impl MajaClient {
         let token = body
             .get("access_token")
             .and_then(|v| v.as_str())
-            .ok_or_else(|| AppError::Internal(anyhow::anyhow!("MAJA token response tanpa access_token")))?
+            .ok_or_else(|| {
+                AppError::Internal(anyhow::anyhow!("MAJA token response tanpa access_token"))
+            })?
             .to_string();
         *guard = Some((token.clone(), Instant::now()));
         Ok(token)
@@ -111,11 +117,10 @@ impl MajaClient {
             )));
         }
         let body: RegisterResponse = resp.json().await?;
-        if body.code != "00" {
+        if body.code != "00" || body.success != Some(true) {
             return Err(AppError::bad_request(format!(
-                "MAJA register ditolak ({}): {}",
-                body.code,
-                body.message.unwrap_or_default()
+                "MAJA register gagal (code={})",
+                body.code
             )));
         }
         body.data
@@ -134,11 +139,7 @@ impl MajaClient {
             .await?;
         let body: InquiryResponse = resp.json().await?;
         body.data.ok_or_else(|| {
-            AppError::bad_request(format!(
-                "MAJA inquiry gagal ({}): {}",
-                body.code,
-                body.message.unwrap_or_default()
-            ))
+            AppError::bad_request(format!("MAJA inquiry gagal (code={})", body.code))
         })
     }
 
@@ -163,7 +164,7 @@ impl MajaClient {
         if body.code == "00" {
             return Ok(());
         }
-        let msg = body.message.unwrap_or_default().to_lowercase();
+        let msg = body.message.as_deref().unwrap_or("").to_lowercase();
         let idempotent = ["sudah dibatalkan", "invalid", "tidak ditemukan"]
             .iter()
             .any(|k| msg.contains(k));
@@ -171,8 +172,8 @@ impl MajaClient {
             return Ok(());
         }
         Err(AppError::bad_request(format!(
-            "MAJA cancel ditolak ({}): {}",
-            body.code, msg
+            "MAJA cancel ditolak (code={}:message={})",
+            body.code, body.message.as_deref().unwrap_or("")
         )))
     }
 }
@@ -210,6 +211,7 @@ pub struct InvoiceItem {
 pub struct RegisterResponse {
     pub code: String,
     #[serde(default)]
+    #[allow(dead_code)]
     pub message: Option<String>,
     #[serde(default)]
     pub success: Option<bool>,
@@ -222,16 +224,17 @@ pub struct RegisterResponse {
 pub struct RegisterData {
     #[serde(default)]
     pub id: Option<i64>,
+    #[allow(dead_code)]
     /// MAJA may echo the invoice number as a number or a string.
     #[serde(default)]
     pub number: Value,
-    #[serde(default)]
+    #[allow(dead_code)]
     pub va: Option<String>,
-    #[serde(default)]
+    #[allow(dead_code)]
     pub inactive_date: Option<String>,
-    #[serde(default)]
+    #[allow(dead_code)]
     pub amount: Option<f64>,
-    #[serde(default)]
+    #[allow(dead_code)]
     pub paid: Option<bool>,
 }
 
@@ -239,6 +242,7 @@ pub struct RegisterData {
 pub struct InquiryResponse {
     pub code: String,
     #[serde(default)]
+    #[allow(dead_code)]
     pub message: Option<String>,
     #[serde(default)]
     pub data: Option<InquiryData>,

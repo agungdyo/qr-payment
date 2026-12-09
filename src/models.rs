@@ -129,6 +129,7 @@ pub struct SettingsInput {
 
 #[derive(Debug, Clone, FromRow)]
 pub struct Booking {
+    #[allow(dead_code)]
     pub id: Uuid,
     pub code: String,
     pub workspace_code: String,
@@ -143,12 +144,15 @@ pub struct Booking {
 
 #[derive(Debug, Clone, FromRow)]
 pub struct Payment {
+    #[allow(dead_code)]
     pub id: Uuid,
     pub booking_code: String,
     pub status: String,
+    #[allow(dead_code)]
     pub maja_invoice_id: Option<String>,
     pub invoice_number: Option<String>,
     pub va: Option<String>,
+    #[allow(dead_code)]
     pub payment_method: Option<String>,
     pub hours: i32,
     pub billing_mode: String,
@@ -157,14 +161,18 @@ pub struct Payment {
     pub admin_fee: i64,
     pub service_fee: i64,
     pub amount: i64,
+    #[allow(dead_code)]
     pub paid_amount: Option<i64>,
+    #[allow(dead_code)]
     pub remaining_amount: Option<i64>,
     pub bank_code: Option<String>,
+    #[allow(dead_code)]
     pub channel: Option<String>,
     pub r#ref: Option<String>,
     pub inactive_date: Option<DateTime<Utc>>,
     pub paid_at: Option<DateTime<Utc>>,
     pub qr_content: Option<String>,
+    #[allow(dead_code)]
     pub raw_callback: Option<serde_json::Value>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -199,11 +207,13 @@ pub struct PaymentDto {
 #[derive(Debug, Clone, Serialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct PaymentEvent {
+    #[allow(dead_code)]
     pub id: Uuid,
     pub payment_id: Option<Uuid>,
     pub booking_code: String,
     pub status: String,
     pub actor: Option<String>,
+    #[allow(dead_code)]
     pub note: Option<String>,
     pub raw_payload: Option<serde_json::Value>,
     pub created_at: DateTime<Utc>,
