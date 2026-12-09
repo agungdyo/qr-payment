@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { ApiError, type AdminApi, type DemoApi, type PaymentApi } from './types'
 import { demoApi as mockDemoApi, mockAdminApi, mockApi } from './mock'
 
@@ -18,8 +19,11 @@ export function useSession() {
 
 /** Hook that provides the API get function for admin/public calls */
 export function useApi() {
-  const { get } = makeRequest(API_BASE ?? '')
-  return { get }
+  // Stable identity: effects depend on `get`, a new function per render loops forever.
+  return useMemo(() => {
+    const { get } = makeRequest(API_BASE ?? '')
+    return { get }
+  }, [])
 }
 
 export interface AuthCheckResponse {

@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useSession } from '@/lib/api/client'
+import { Link } from 'react-router-dom'
+import { authMe, type User } from '@/lib/api/client'
 
 export function UserDashboardPage() {
-  const { authenticated, user } = useSession()
-  const navigate = useNavigate()
-  const [bookings, setBookings] = useState<Array<{
+  const [user, setUser] = useState<User | null>(null)
+  const [bookings] = useState<Array<{
     id: string
     code: string
     status: string
@@ -15,16 +14,8 @@ export function UserDashboardPage() {
   }>>([])
 
   useEffect(() => {
-    if (!authenticated) {
-      navigate('/login')
-      return
-    }
-    // Fetch user's bookings/payments
-    // In a real app, this would be an API call
-    // For now, just show welcome message
-  }, [authenticated, navigate])
-
-  if (!authenticated) return null
+    authMe().then(setUser)
+  }, [])
 
   return (
     <div className="p-6">

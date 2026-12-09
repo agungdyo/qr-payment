@@ -5,6 +5,7 @@ import {
   ApiError,
   type AdminApi,
   type AdminStats,
+  type BillingMode,
   type DemoApi,
   type Locker,
   type Payment,

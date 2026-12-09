@@ -7,6 +7,7 @@ import {
   KeyRound,
   Loader2,
   MapPin,
+  Menu,
   Monitor,
   QrCode,
   RotateCcw,
@@ -46,7 +47,7 @@ function errorMessageOf(error: unknown): string {
 
 // Generate or retrieve persistent client session ID from localStorage
 function useClientSessionId(): string {
-  const [sessionId, setSessionId] = useState(() => {
+  const [sessionId] = useState(() => {
     // Try to get existing ID, or generate a new one
     const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('clientSessionId') : null
     if (stored) return stored
@@ -977,8 +978,8 @@ export function PaymentFlowPage() {
         )}
       </header>
 
-      {/* Burger menu */
-        <div className="relative ml-auto">
+      {/* Burger menu */}
+      <div className="relative ml-auto">
           <button
             type="button"
             aria-label="Menu akun"

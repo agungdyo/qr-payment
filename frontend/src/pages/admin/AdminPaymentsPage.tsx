@@ -2,24 +2,26 @@ import { useEffect, useState } from 'react'
 import { useApi } from '@/lib/api/client'
 import { cn } from '@/lib/cn'
 
+type PaymentRow = {
+  id: string
+  booking_code: string
+  status: string
+  bank_code: string | null
+  amount: string
+  va: string | null
+  created_at: string
+  client_session_id: string | null
+}
+
 export function AdminPaymentsPage() {
   const { get: apiGet } = useApi()
-  const [payments, setPayments] = useState<Array<{
-    id: string
-    booking_code: string
-    status: string
-    bank_code: string | null
-    amount: string
-    va: string | null
-    created_at: string
-    client_session_id: string | null
-  }>>([])
+  const [payments, setPayments] = useState<PaymentRow[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     async function fetchPayments() {
       try {
-        const data = await apiGet('/api/v1/admin/payments?limit=20')
+        const data = await apiGet<PaymentRow[]>('/api/v1/admin/payments?limit=20')
         setPayments(data || [])
       } catch (err) {
         console.error('Gagal mengambil pembayaran:', err)

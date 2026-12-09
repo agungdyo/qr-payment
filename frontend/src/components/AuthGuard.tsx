@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { authCheck, type User } from '@/lib/api/client'
 
-export function AuthGuard({ children }: { children: React.ReactNode }) {
+export function AuthGuard({
+  children,
+  requireAdmin = true,
+}: {
+  children: React.ReactNode
+  requireAdmin?: boolean
+}) {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const location = useLocation()
 
@@ -29,8 +35,10 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     return <Navigate to="/login" state={{ from: location }} replace />
   }
 
-  const isAdmin = user.isAdmin || user.roles.includes('admin')
-  if (!isAdmin) {
+  const isAdmin =
+    user.isAdmin ||
+    user.roles.some((role) => ['admin', 'administrator'].includes(role.toLowerCase()))
+  if (requireAdmin && !isAdmin) {
     return <Navigate to="/" replace />
   }
 

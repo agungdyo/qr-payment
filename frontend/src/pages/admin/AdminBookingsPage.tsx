@@ -2,24 +2,26 @@ import { useEffect, useState } from 'react'
 import { useApi } from '@/lib/api/client'
 import { cn } from '@/lib/cn'
 
+type BookingRow = {
+  id: string
+  booking_code: string
+  workspace_code: string
+  status: string
+  start_at: string
+  end_at: string
+  total: string
+  client_session_id: string | null
+}
+
 export function AdminBookingsPage() {
   const { get: apiGet } = useApi()
-  const [bookings, setBookings] = useState<Array<{
-    id: string
-    booking_code: string
-    workspace_code: string
-    status: string
-    start_at: string
-    end_at: string
-    total: string
-    client_session_id: string | null
-  }>>([])
+  const [bookings, setBookings] = useState<BookingRow[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     async function fetchBookings() {
       try {
-        const data = await apiGet('/api/v1/admin/payments?limit=20')
+        const data = await apiGet<BookingRow[]>('/api/v1/admin/payments?limit=20')
         // Transform payment data to booking-like format
         // This is a placeholder - real implementation would have dedicated bookings endpoint
         setBookings(data || [])

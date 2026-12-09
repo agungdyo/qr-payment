@@ -25,7 +25,7 @@ export default function App() {
       <Route
         path="/dashboard"
         element={
-          <AuthGuard>
+          <AuthGuard requireAdmin={false}>
             <UserDashboardPage />
           </AuthGuard>
         }
@@ -43,11 +43,6 @@ export default function App() {
           </AuthGuard>
         }
       >
-        <Redirect
-          from="/admin"
-          to="/admin/bookings"
-          replace
-        />
         <Route index element={<AdminDashboardPage />} />
         <Route path="workspaces" element={<AdminWorkspacesPage />} />
         <Route path="workspaces/new" element={<WorkspaceFormPage />} />
