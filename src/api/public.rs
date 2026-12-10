@@ -138,6 +138,16 @@ pub async fn initiate_payment(
         Utc::now()
     };
 
+    let end_at = match mode {
+        BillingMode::Duration => start_at + Duration::hours(i64::from(hours)),
+        BillingMode::Monthly => start_at
+            .checked_add_months(Months::new(1))
+            .ok_or_else(|| AppError::bad_request("tanggal selesai tidak valid"))?,
+        BillingMode::Annual => start_at
+            .checked_add_months(Months::new(12))
+            .ok_or_else(|| AppError::bad_request("tanggal selesai tidak valid"))?,
+    };
+
     // Overlap check: reject if existing booking overlaps this time range
     // and belongs to a different client session (or has no session).
     let overlap_conflict = sqlx::query_scalar::<_, bool>(
@@ -145,13 +155,13 @@ pub async fn initiate_payment(
          SELECT 1 FROM bookings b2
          WHERE b2.workspace_code = $1
            AND b2.status IN ('pending', 'confirmed')
-           AND daterange(b2.start_at, b2.end_at, '[]') && daterange($2, $3, '[])
+           AND tstzrange(b2.start_at, b2.end_at, '[)') && tstzrange($2, $3, '[)')
            AND (b2.client_session_id IS DISTINCT FROM $4 OR b2.client_session_id IS NULL)
          LIMIT 1)",
     )
     .bind(&body.workspace_code)
     .bind(start_at)
-    .bind(start_at + Duration::hours(i64::from(hours)))
+    .bind(end_at)
     .bind(client_session_id_val.as_deref().unwrap_or(""))
     .fetch_optional(&state.pool)
     .await?;
@@ -204,15 +214,6 @@ pub async fn initiate_payment(
     }
     .ok_or_else(|| AppError::bad_request("tarif tidak tersedia untuk pilihan ini"))?;
 
-    let end_at = match mode {
-        BillingMode::Duration => start_at + Duration::hours(i64::from(hours)),
-        BillingMode::Monthly => start_at
-            .checked_add_months(Months::new(1))
-            .ok_or_else(|| AppError::bad_request("tanggal selesai tidak valid"))?,
-        BillingMode::Annual => start_at
-            .checked_add_months(Months::new(12))
-            .ok_or_else(|| AppError::bad_request("tanggal selesai tidak valid"))?,
-    };
     let now = Utc::now();
     let inactive = now + Duration::seconds(state.config.payment_expires_secs as i64);
 

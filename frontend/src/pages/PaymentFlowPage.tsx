@@ -45,22 +45,15 @@ function errorMessageOf(error: unknown): string {
     : 'Terjadi kesalahan. Silakan coba lagi.'
 }
 
-// Generate or retrieve persistent client session ID from localStorage
-function useClientSessionId(): string {
-  const [sessionId] = useState(() => {
-    // Try to get existing ID, or generate a new one
-    const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('clientSessionId') : null
-    if (stored) return stored
-    const newId = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 20)
-    if (typeof localStorage !== 'undefined') localStorage.setItem('clientSessionId', newId)
-    return newId
-  })
-  useEffect(() => {
-    if (sessionId && typeof localStorage !== 'undefined') {
-      localStorage.setItem('clientSessionId', sessionId)
-    }
-  }, [sessionId])
-  return sessionId
+function getClientSessionId(): string {
+  const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('clientSessionId') : null
+  if (stored) return stored
+  const newId =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : Math.random().toString(36).substring(2, 20)
+  if (typeof localStorage !== 'undefined') localStorage.setItem('clientSessionId', newId)
+  return newId
 }
 
 function WorkspaceTypeIcon({ type }: { type: Workspace['type'] }) {
@@ -208,7 +201,7 @@ export function PaymentFlowPage() {
         hours: billingMode === 'duration' ? hours : 0,
         bankCode,
         billingMode,
-        clientSessionId: useClientSessionId(),
+        clientSessionId: getClientSessionId(),
       })
       dispatch({ type: 'registerSuccess', payment: p })
     } catch (error) {
