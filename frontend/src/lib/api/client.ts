@@ -184,6 +184,7 @@ function buildAdminApi(base: string): AdminApi {
     getSettings: () => get('/api/v1/admin/settings'),
     updateSettings: (input) => put('/api/v1/admin/settings', input),
     listPayments: (limit = 8) => get(`/api/v1/admin/payments?limit=${limit}`),
+    listBookings: (limit = 20) => get(`/api/v1/admin/bookings?limit=${limit}`),
     listPaymentMethods: () => get('/api/v1/admin/payment-methods'),
     togglePaymentMethod: (code, isActive) =>
       put(`/api/v1/admin/payment-methods/${code}`, { isActive }),

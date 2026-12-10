@@ -4,6 +4,7 @@ import { cloneDbValue, loadDb, mutate } from './store'
 import {
   ApiError,
   type AdminApi,
+  type AdminBooking,
   type AdminStats,
   type BillingMode,
   type DemoApi,
@@ -390,6 +391,48 @@ const adminApi: AdminApi = {
       (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
     )
     return cloneDbValue(sorted.slice(0, limit))
+  },
+
+  async listBookings(limit = 20) {
+    await delay(120)
+    const sorted = [...loadDb().payments].sort(
+      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+    )
+    const rows: AdminBooking[] = sorted.slice(0, limit).map((p) => {
+      const startMs = Date.parse(p.createdAt)
+      const endDate = new Date(startMs)
+      if (p.billingMode === 'monthly') {
+        endDate.setMonth(endDate.getMonth() + 1)
+      } else if (p.billingMode === 'annual') {
+        endDate.setFullYear(endDate.getFullYear() + 1)
+      } else {
+        endDate.setHours(endDate.getHours() + p.hours)
+      }
+      const bookingStatus: AdminBooking['bookingStatus'] =
+        p.status === 'paid'
+          ? 'confirmed'
+          : p.status === 'issued'
+            ? 'pending'
+            : 'cancelled'
+      return {
+        id: p.id,
+        bookingCode: p.bookingCode,
+        workspaceCode: p.workspaceCode,
+        workspaceName: p.workspaceName,
+        bookingStatus,
+        paymentStatus: p.status,
+        startAt: p.createdAt,
+        endAt: endDate.toISOString(),
+        hours: p.hours,
+        billingMode: p.billingMode,
+        total: p.total,
+        bankCode: p.bankCode,
+        bankName: p.bankName,
+        va: p.va,
+        clientSessionId: p.clientSessionId ?? null,
+      }
+    })
+    return rows
   },
 
   async listPaymentMethods() {

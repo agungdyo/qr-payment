@@ -204,6 +204,28 @@ pub struct PaymentDto {
     pub r#ref: Option<String>,
 }
 
+/// Booking + latest payment summary for the admin bookings list and detail modal.
+#[derive(Debug, Clone, Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminBookingDto {
+    pub id: Uuid,
+    pub booking_code: String,
+    pub workspace_code: String,
+    pub workspace_name: String,
+    pub booking_status: String,
+    pub payment_status: Option<String>,
+    pub start_at: DateTime<Utc>,
+    pub end_at: DateTime<Utc>,
+    pub hours: Option<i32>,
+    pub billing_mode: String,
+    pub total: i64,
+    pub bank_code: Option<String>,
+    #[sqlx(default)]
+    pub bank_name: Option<String>,
+    pub va: Option<String>,
+    pub client_session_id: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct PaymentEvent {

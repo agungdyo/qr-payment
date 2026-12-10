@@ -220,8 +220,8 @@ pub async fn initiate_payment(
 
     let mut tx = state.pool.begin().await?;
     sqlx::query(
-        "INSERT INTO bookings (code, workspace_code, start_at, end_at, status, hold_until, total, billing_mode) \
-         VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7)",
+        "INSERT INTO bookings (code, workspace_code, start_at, end_at, status, hold_until, total, billing_mode, client_session_id) \
+         VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8)",
     )
     .bind(&code)
     .bind(&body.workspace_code)
@@ -230,6 +230,7 @@ pub async fn initiate_payment(
     .bind(inactive)
     .bind(price.total)
     .bind(mode.as_str())
+    .bind(&body.client_session_id)
     .execute(&mut *tx)
     .await?;
 

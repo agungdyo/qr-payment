@@ -11,8 +11,9 @@ use crate::{
     auth::AdminAuth,
     error::AppError,
     models::{
-        AdminStats, Locker, LockerInput, Payment, PaymentMethod, Settings, SettingsInput,
-        UpdatePaymentMethodInput, WorkspaceCreateInput, WorkspaceDto, WorkspaceInput, WorkspaceRow,
+        AdminBookingDto, AdminStats, Locker, LockerInput, Payment, PaymentMethod, Settings,
+        SettingsInput, UpdatePaymentMethodInput, WorkspaceCreateInput, WorkspaceDto,
+        WorkspaceInput, WorkspaceRow,
     },
     state::AppState,
 };
@@ -265,6 +266,45 @@ pub async fn list_payments(
         out.push(payment_to_dto(&state.pool, &payment).await?);
     }
     Ok(Json(out))
+}
+
+/// GET /api/v1/admin/bookings?limit=N — recent bookings joined with latest payment.
+pub async fn list_bookings(
+    State(state): State<AppState>,
+    _auth: AdminAuth,
+    Query(query): Query<ListPaymentsQuery>,
+) -> Result<Json<Vec<AdminBookingDto>>, AppError> {
+    let limit = query.limit.unwrap_or(20).clamp(1, 100);
+    let mut rows = sqlx::query_as::<_, AdminBookingDto>(
+        "SELECT b.id, b.code AS booking_code, b.workspace_code, w.name AS workspace_name, \
+                b.status AS booking_status, p.status AS payment_status, \
+                b.start_at, b.end_at, p.hours, b.billing_mode, \
+                COALESCE(p.amount, b.total) AS total, p.bank_code, p.va, b.client_session_id \
+         FROM bookings b \
+         JOIN workspaces w ON w.code = b.workspace_code \
+         LEFT JOIN LATERAL ( \
+             SELECT status, hours, amount, bank_code, va \
+             FROM payments \
+             WHERE booking_code = b.code \
+             ORDER BY created_at DESC \
+             LIMIT 1 \
+         ) p ON true \
+         ORDER BY b.created_at DESC \
+         LIMIT $1",
+    )
+    .bind(limit)
+    .fetch_all(&state.pool)
+    .await?;
+
+    for row in &mut rows {
+        row.bank_name = row
+            .bank_code
+            .as_deref()
+            .and_then(crate::models::bank_display_name)
+            .map(String::from);
+    }
+
+    Ok(Json(rows))
 }
 
 /// GET /api/v1/admin/payment-methods — all payment methods (for toggle switches).

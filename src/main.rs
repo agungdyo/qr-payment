@@ -151,6 +151,7 @@ async fn main() -> Result<()> {
             get(api::admin::get_settings).put(api::admin::update_settings),
         )
         .route("/api/v1/admin/payments", get(api::admin::list_payments))
+        .route("/api/v1/admin/bookings", get(api::admin::list_bookings))
         .route(
             "/api/{*path}",
             get(api_not_found).post(api_not_found).put(api_not_found).delete(api_not_found),

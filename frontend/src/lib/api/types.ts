@@ -84,6 +84,26 @@ export interface PaymentMethodItem {
 
 export type PaymentStatus = 'issued' | 'paid' | 'cancelled' | 'failed'
 
+export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed'
+
+export interface AdminBooking {
+  id: string
+  bookingCode: string
+  workspaceCode: string
+  workspaceName: string
+  bookingStatus: BookingStatus
+  paymentStatus: PaymentStatus | 'draft' | null
+  startAt: string
+  endAt: string
+  hours: number | null
+  billingMode: BillingMode
+  total: number
+  bankCode: string | null
+  bankName: string | null
+  va: string | null
+  clientSessionId: string | null
+}
+
 export interface Payment {
   id: string
   /** Booking code — used as the MAJA invoice number (reconciliation anchor). */
@@ -204,6 +224,7 @@ export interface AdminApi {
   getSettings(): Promise<VenueSettings>
   updateSettings(input: VenueSettings): Promise<VenueSettings>
   listPayments(limit?: number): Promise<Payment[]>
+  listBookings(limit?: number): Promise<AdminBooking[]>
   listPaymentMethods(): Promise<PaymentMethodItem[]>
   togglePaymentMethod(code: string, isActive: boolean): Promise<PaymentMethodItem>
 }
